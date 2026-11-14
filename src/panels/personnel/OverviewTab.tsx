@@ -157,6 +157,16 @@ function TaskRow(props: TaskRowProps) {
               蓝图
             </span>
           ) : null}
+          {task.source?.kind === 'team' ? (
+            <span
+              className="pp-task-source"
+              title={`来源成员派发：${task.source.fromPersonId ?? ''}${
+                task.source.delegationId ? ` · 派发 ${task.source.delegationId}` : ''
+              }`}
+            >
+              成员派发
+            </span>
+          ) : null}
           {task.status === 'pending' ? (
             <span className="pp-task-order">#{pendingOrder + 1}</span>
           ) : null}

@@ -3,8 +3,8 @@
  *
  * 平台：dsh = dsh-plugin-orchestrator（真实连接）；codex / claude = 预留。
  *
- * dsh-plugin-orchestrator 真实接入方式（见插件 README，仓库
- * ~/Project/Common/harness-workspace/dsh-plugin-orchestrator）：插件自建独立回环 HTTP
+ * dsh-plugin-orchestrator 真实接入方式（插件源码在本项目 vendor/dsh-plugin-orchestrator，
+ * 见该目录 README）：插件自建独立回环 HTTP
  * 服务（固定 `http://127.0.0.1:49301/api/orchestrator/*`）；完成通知走 SSE
  * （GET /api/orchestrator/events）。
  *

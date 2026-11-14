@@ -18,6 +18,24 @@ export interface RoleCard {
   updatedAt?: number
 }
 
+/** 人员当前角色卡摘要（成员配置展示角色开场与能力信息） */
+export interface PersonRoleSummary {
+  id: string
+  name: string
+  tags: string[]
+  /** 角色开场 / 职责摘要（已压缩空白，最多约 320 字） */
+  intro: string
+  updatedAt?: number
+}
+
+/** 当前人员配置的一个蓝图工具（介绍全局共享，启用状态仅属于当前人员） */
+export interface PersonBlueprintTool {
+  /** 蓝图稳定标识：project/assetPath */
+  id: string
+  /** 是否对当前人员启用 */
+  enabled: boolean
+}
+
 /** 人员类型（全局分类，保存在人员根目录 types.json） */
 export type PersonArtifactKind = 'markdown' | 'json' | 'csv' | 'image' | 'file'
 
@@ -66,11 +84,11 @@ export interface PersonStats {
 }
 
 /**
- * 任务来源（蓝图派发时写入，用于溯源与幂等；手动任务省略或 kind='manual'）。
+ * 任务来源（蓝图 / 团队成员派发时写入，用于溯源与幂等；手动任务省略或 kind='manual'）。
  * runId 标识一次蓝图运行；resumeOf 标识显式续跑的上一次 runId。
  */
 export interface PersonTaskSource {
-  kind: 'manual' | 'blueprint'
+  kind: 'manual' | 'blueprint' | 'team'
   /** 蓝图项目文件夹名 */
   project?: string
   /** 蓝图资产路径（项目内相对路径） */
@@ -83,6 +101,10 @@ export interface PersonTaskSource {
   runId?: string
   /** 续跑来源：显式恢复的上一次 runId */
   resumeOf?: string
+  /** 团队成员任务：发起派发的人员 id */
+  fromPersonId?: string
+  /** 团队成员任务：一次派发的稳定标识 */
+  delegationId?: string
 }
 
 /** 人员配置（.person/config.json） */
@@ -98,6 +120,10 @@ export interface PersonConfig {
   task: string
   /** 当前使用的角色卡（多张卡只选一张生效） */
   currentCardId?: string
+  /** 当前人员配置的成员关系（现有人员 id） */
+  teamMemberIds?: string[]
+  /** 当前人员配置的蓝图工具（启用状态仅属于当前人员） */
+  blueprintTools?: PersonBlueprintTool[]
   /** 任务并行数（1..8；>1 时由主会话按协议开子会话） */
   parallelism: number
   model: PersonModelSettings
@@ -216,6 +242,8 @@ export interface PersonSummary {
   defaultWorkspace: string
   activeWorkspace: string
   roleCardCount: number
+  /** 当前生效角色卡摘要；没有角色卡时省略 */
+  activeRole?: PersonRoleSummary
   memoryCount: number
   stats: PersonStats
   run: PersonRunState

@@ -129,7 +129,7 @@ function samplePerson(): PersonDetail {
   }
 }
 
-test('RoleCardsTab：只标记当前卡，分节编辑器显示开场与职责', async () => {
+test('RoleCardsTab：只标记当前卡，分节编辑器显示开场、职责与记忆分节入口', async () => {
   const view = await mount(
     createElement(RoleCardsTab, {
       detail: samplePerson(),
@@ -142,6 +142,7 @@ test('RoleCardsTab：只标记当前卡，分节编辑器显示开场与职责',
   assert.match(text, /只有当前角色卡会写入 AGENTS\.md/)
   assert.match(text, /开场/)
   assert.match(text, /职责/)
+  assert.match(text, /记忆/)
   await view.unmount()
 })
 

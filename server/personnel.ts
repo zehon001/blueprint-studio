@@ -46,12 +46,15 @@ import {
   retryBoardTask,
   settleRunningTask,
 } from './person-board'
-import { FsError, isPathWithin, repoRoot } from './fs'
+import { listBlueprintTools } from './blueprints'
+import { ensureProjectsRoot, FsError, isPathWithin, repoRoot } from './fs'
+import type { BlueprintTool } from '../src/shared/blueprints'
 import {
   PERSON_PLATFORMS,
   type PersonActivity,
   type PersonArtifact,
   type PersonArtifactKind,
+  type PersonBlueprintTool,
   type PersonConfig,
   type PersonDeliveryConfig,
   type PersonDetail,
@@ -60,6 +63,7 @@ import {
   type PersonModelSettings,
   type PersonQueueState,
   type PersonRunState,
+  type PersonRoleSummary,
   type PersonStats,
   type PersonSummary,
   type PersonTask,
@@ -88,6 +92,7 @@ const MAX_CARD_CONTENT = 50_000
 const MAX_TASK_LENGTH = 30_000
 const MAX_NORMS_LENGTH = 50_000
 const RUN_TIMEOUT_SEC = 7_200
+const TEAM_DISPATCH_TOOL_PATH = 'tools/team-dispatch.mjs'
 
 /** DSH 会话启动指令：完整上下文由工作区 AGENTS.md 提供 */
 export const PERSON_STARTUP_PROMPT = '读取 AGENTS.md，然后完成里面的事项。'
@@ -386,12 +391,70 @@ interface LoadedPerson {
   norms: string
 }
 
+function sanitizeMemberIds(raw: unknown, strict = false): string[] {
+  if (!Array.isArray(raw)) {
+    if (strict) throw new FsError(400, 'teamMemberIds 必须是数组')
+    return []
+  }
+  const out: string[] = []
+  const seen = new Set<string>()
+  for (const value of raw) {
+    const id = str(value).trim()
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(id)) {
+      if (strict) throw new FsError(400, `成员 id 非法：${id || '（空）'}`)
+      continue
+    }
+    if (seen.has(id)) continue
+    seen.add(id)
+    out.push(id)
+    if (out.length >= 200) break
+  }
+  return out
+}
+
+function isBlueprintToolId(id: string): boolean {
+  if (!id || id.startsWith('/') || /[\u0000-\u001f]/.test(id)) return false
+  if (!id.toLowerCase().endsWith('.bp.json')) return false
+  const parts = id.split('/')
+  return (
+    parts.length >= 2 &&
+    parts.every((part) => Boolean(part) && part !== '.' && part !== '..' && part !== '.history')
+  )
+}
+
+function sanitizeBlueprintTools(raw: unknown, strict = false): PersonBlueprintTool[] {
+  if (!Array.isArray(raw)) {
+    if (strict) throw new FsError(400, 'blueprintTools 必须是数组')
+    return []
+  }
+  const out: PersonBlueprintTool[] = []
+  const seen = new Set<string>()
+  for (const value of raw) {
+    const record =
+      value && typeof value === 'object' && !Array.isArray(value)
+        ? (value as Record<string, unknown>)
+        : null
+    const id = typeof value === 'string' ? value.trim() : str(record?.id).trim()
+    if (!isBlueprintToolId(id)) {
+      if (strict) throw new FsError(400, `蓝图工具 id 非法：${id || '（空）'}`)
+      continue
+    }
+    if (seen.has(id)) continue
+    seen.add(id)
+    out.push({ id, enabled: record ? record.enabled !== false : true })
+    if (out.length >= 200) break
+  }
+  return out
+}
+
 function normalizeConfig(raw: Partial<PersonConfig> | null, id: string): PersonConfig {
   const now = Date.now()
   const name = str(raw?.name).trim() || id
   const modelRaw = (raw?.model ?? {}) as Partial<PersonModelSettings>
   const workspaceRaw = (raw?.workspace ?? {}) as Partial<PersonWorkspaceSettings>
   const statsRaw = (raw?.stats ?? {}) as Partial<PersonStats>
+  const teamMemberIds = sanitizeMemberIds(raw?.teamMemberIds).filter((memberId) => memberId !== id)
+  const blueprintTools = sanitizeBlueprintTools(raw?.blueprintTools)
   const platformRaw = str(modelRaw.platform)
   const platform = (PERSON_PLATFORMS as readonly string[]).includes(platformRaw)
     ? (platformRaw as PersonConfig['model']['platform'])
@@ -405,6 +468,8 @@ function normalizeConfig(raw: Partial<PersonConfig> | null, id: string): PersonC
     typeId: str(raw?.typeId),
     ...(str(raw?.avatarFile) ? { avatarFile: str(raw?.avatarFile) } : {}),
     ...(str(raw?.currentCardId) ? { currentCardId: str(raw?.currentCardId) } : {}),
+    ...(teamMemberIds.length ? { teamMemberIds } : {}),
+    ...(blueprintTools.length ? { blueprintTools } : {}),
     parallelism: Math.min(8, Math.max(1, Math.round(num(raw?.parallelism) || 1))),
     createdAt: num(raw?.createdAt) || now,
     updatedAt: num(raw?.updatedAt) || now,
@@ -1021,12 +1086,154 @@ function moveEntries(sourceDir: string, targetDir: string, skip: ReadonlySet<str
   return result
 }
 
+function compactText(value: unknown, max: number): string {
+  const text = str(value).replace(/\s+/g, ' ').trim()
+  return text.length > max ? `${text.slice(0, max)}…` : text
+}
+
+function teamDispatchToolText(managerId: string, baseUrl: string): string {
+  return `#!/usr/bin/env node
+import fs from 'node:fs'
+import path from 'node:path'
+
+const BASE_URL = (process.env.BP_STUDIO_URL || '${baseUrl}').replace(/\\/+$/, '')
+const MANAGER_ID = '${managerId}'
+
+async function request(pathname, init) {
+  const response = await fetch(BASE_URL + pathname, {
+    ...init,
+    headers: {
+      ...(init && init.body ? { 'Content-Type': 'application/json' } : {}),
+      ...((init && init.headers) || {}),
+    },
+  })
+  const payload = await response.json().catch(() => null)
+  if (!response.ok || !payload || payload.ok === false) {
+    throw new Error((payload && payload.message) || \`请求失败（HTTP \${response.status}）\`)
+  }
+  return payload
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+async function main() {
+  const planPath = path.resolve(process.argv[2] || 'team-plan.json')
+  const plan = JSON.parse(fs.readFileSync(planPath, 'utf8'))
+  const rawAssignments = Array.isArray(plan.assignments) ? plan.assignments : []
+  if (rawAssignments.length === 0) throw new Error('团队派发计划缺少 assignments')
+  const peoplePayload = await request('/api/personnel')
+  const managerPayload = await request(\`/api/personnel/\${encodeURIComponent(MANAGER_ID)}\`)
+  const allowed = new Set(managerPayload.person.config.teamMemberIds || [])
+  const people = peoplePayload.people || []
+  const resolveMember = (ref) => {
+    const value = String(ref || '').trim()
+    const person =
+      people.find((item) => item.id === value) ||
+      people.find((item) => item.name === value)
+    if (!person) throw new Error(\`未找到团队成员：\${value || '（空）'}\`)
+    if (!allowed.has(person.id)) {
+      throw new Error(\`「\${person.name}」不是当前人员的团队成员\`)
+    }
+    return person
+  }
+  const assignments = rawAssignments.map((item) => {
+    const member = resolveMember(item.member || item.memberId)
+    const content = String(item.content || '').trim()
+    if (!content) throw new Error(\`成员「\${member.name}」的任务内容为空\`)
+    return {
+      memberId: member.id,
+      title: String(item.title || '').trim(),
+      content,
+    }
+  })
+  const dispatched = await request(
+    \`/api/personnel/\${encodeURIComponent(MANAGER_ID)}/team/dispatch\`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ assignments }),
+    },
+  )
+  const delegationId = dispatched.delegation.delegationId
+  const wait = plan.wait !== false
+  const pollSeconds = Math.max(1, Number(plan.pollSeconds) || 3)
+  const timeoutSeconds = Math.max(pollSeconds, Number(plan.timeoutSeconds) || 7200)
+  const deadline = Date.now() + timeoutSeconds * 1000
+  let delegation = dispatched.delegation
+  while (wait && !delegation.finished) {
+    if (Date.now() >= deadline) {
+      delegation = {
+        ...delegation,
+        status: 'timeout',
+        error: \`等待成员交付超时（\${timeoutSeconds}s）\`,
+      }
+      break
+    }
+    await sleep(pollSeconds * 1000)
+    const payload = await request(
+      \`/api/personnel/\${encodeURIComponent(MANAGER_ID)}/team/delegations/\${encodeURIComponent(delegationId)}\`,
+    )
+    delegation = payload.delegation
+  }
+  const ok = delegation.status === 'completed'
+  console.log(JSON.stringify({ ok, planPath, delegation }, null, 2))
+  process.exitCode = ok ? 0 : 1
+}
+
+main().catch((error) => {
+  console.error(JSON.stringify({ ok: false, message: error instanceof Error ? error.message : String(error) }, null, 2))
+  process.exitCode = 1
+})
+`
+}
+
+function writeTeamDispatchTool(
+  dir: string,
+  managerId: string,
+  teamMembers: PersonSummary[],
+): void {
+  const target = path.join(dir, TEAM_DISPATCH_TOOL_PATH)
+  if (teamMembers.length === 0) {
+    try {
+      fs.rmSync(target, { force: true })
+    } catch {
+      /* 忽略 */
+    }
+    return
+  }
+  const port = process.env.PORT?.trim() || '8790'
+  writeTextFile(target, teamDispatchToolText(managerId, `http://127.0.0.1:${port}`))
+}
+
+function configuredTeamMembers(loaded: LoadedPerson): PersonSummary[] {
+  const ids = loaded.config.teamMemberIds ?? []
+  if (ids.length === 0) return []
+  const byId = new Map(
+    listPeople(path.dirname(loaded.personDir)).map((person) => [person.id, person]),
+  )
+  return ids.map((id) => byId.get(id)).filter((person): person is PersonSummary => Boolean(person))
+}
+
+function configuredBlueprintTools(loaded: LoadedPerson): BlueprintTool[] {
+  const enabled = (loaded.config.blueprintTools ?? []).filter((tool) => tool.enabled)
+  if (enabled.length === 0) return []
+  const byId = new Map(
+    listBlueprintTools(ensureProjectsRoot()).map((tool) => [tool.id, tool]),
+  )
+  return enabled
+    .map((entry) => byId.get(entry.id))
+    .filter((tool): tool is BlueprintTool => Boolean(tool))
+}
+
 function agentsMarkdown(
   config: PersonConfig,
   cards: RoleCard[],
   norms: string,
   types: PersonType[],
   queueTasks?: PersonTask[],
+  teamMembers: PersonSummary[] = [],
+  blueprintTools: BlueprintTool[] = [],
 ): string {
   const typeName = typeNameOf(types, config.typeId) || '未分类'
   const delivery = types.find((type) => type.id === config.typeId)?.delivery
@@ -1036,6 +1243,59 @@ function agentsMarkdown(
         activeCard.tags.length ? `标签：${activeCard.tags.join('、')}\n` : ''
       }${activeCard.content}`
     : '（暂无角色卡）'
+  const teamSection =
+    teamMembers.length > 0
+      ? `## 团队成员（可派发）
+以下成员可接收当前人员派发的任务。成员任务写入对方的 TASKBOARD，并由对方独立执行、交付结果与产物。
+${teamMembers
+  .map(
+    (member) => `### ${member.name}
+- 人员 id：${member.id}
+- 类型：${typeNameOf(types, member.typeId) || '未分类'}
+- 当前角色：${member.activeRole?.name ?? '未配置'}
+- 角色介绍：${compactText(member.activeRole?.intro, 320) || '（暂无）'}`,
+  )
+  .join('\n\n')}
+
+### 成员任务派发
+需要把子任务交给成员时，使用当前工作区的 \`tools/team-dispatch.mjs\`，不要直接替成员执行其领域工作：
+
+1. 写一份 \`team-plan.json\`：
+
+\`\`\`json
+{
+  "wait": true,
+  "timeoutSeconds": 7200,
+  "assignments": [
+    {
+      "member": "成员名称或人员 id",
+      "title": "任务标题",
+      "content": "完整、自包含的任务说明"
+    }
+  ]
+}
+\`\`\`
+
+2. 执行 \`node tools/team-dispatch.mjs team-plan.json\`。
+3. 默认等待全部成员任务进入终态；命令输出 JSON，包含每个任务的结果、错误与产物绝对路径。
+4. 成员任务内容必须包含目标、范围、时间窗、输出要求与验收标准；跨会话成员看不到当前对话，不能只写“按刚才的做”。
+5. 有成员失败或停止时如实转述，不得把缺失结果当作零错误。`
+      : ''
+  const blueprintSection =
+    blueprintTools.length > 0
+      ? `## 可用蓝图工具
+以下蓝图已为当前人员启用。任务执行时，结合角色卡、规范与任务目标自行判断是否使用；未列出的蓝图不要使用。
+${blueprintTools
+  .map(
+    (tool) => `### ${tool.title}
+- 项目：${tool.projectName}（${tool.project}）
+- 蓝图：${tool.assetPath}
+- 入口图：${tool.entry || '未声明'}
+- 标签：${tool.tags.length ? tool.tags.join('、') : '（无）'}
+- 介绍：${compactText(tool.description, 1_200) || '（未填写介绍）'}`,
+  )
+  .join('\n\n')}`
+      : ''
   const taskSnapshot =
     queueTasks && queueTasks.length > 0
       ? `## 任务清单（初始快照）
@@ -1109,6 +1369,8 @@ ${cardText}
 ## 规范
 ${norms || '（暂无规范）'}
 
+${teamSection ? `${teamSection}\n` : ''}
+${blueprintSection ? `${blueprintSection}\n` : ''}
 ${deliverySection}
 
 ${taskEntry}
@@ -1149,9 +1411,19 @@ function writeContextBundle(
   fs.mkdirSync(dir, { recursive: true })
   initBoardDirs(dir)
   const config = loaded.config
+  const teamMembers = configuredTeamMembers(loaded)
+  const blueprintTools = configuredBlueprintTools(loaded)
   writeTextFile(
     path.join(dir, 'AGENTS.md'),
-    agentsMarkdown(config, loaded.cards, loaded.norms, types, options.queueTasks),
+    agentsMarkdown(
+      config,
+      loaded.cards,
+      loaded.norms,
+      types,
+      options.queueTasks,
+      teamMembers,
+      blueprintTools,
+    ),
   )
   writeTextFile(path.join(dir, 'PERSON.md'), personMarkdown(config, loaded.cards, types))
   writeTextFile(
@@ -1162,6 +1434,7 @@ function writeContextBundle(
           .join('\n\n')}\n`
       : `# 当前任务\n\n${config.task || defaultTask(config.name)}\n`,
   )
+  writeTeamDispatchTool(dir, config.id, teamMembers)
   const stateFile = path.join(dir, 'STATE.md')
   if (options.overwriteState || !exists(stateFile)) writeTextFile(stateFile, defaultState())
   const memoryDir = path.join(dir, 'memory')
@@ -1639,6 +1912,8 @@ function toSummary(loaded: LoadedPerson): PersonSummary {
   const queue = readQueueStateRaw(loaded)
   const run = readRunState(loaded)
   const memory = collectMemory(loaded, 0)
+  const activeCard =
+    loaded.cards.find((card) => card.id === loaded.config.currentCardId) ?? loaded.cards[0]
   return {
     id: loaded.id,
     name: loaded.config.name,
@@ -1649,11 +1924,33 @@ function toSummary(loaded: LoadedPerson): PersonSummary {
     defaultWorkspace: path.resolve(loaded.defaultWorkspace),
     activeWorkspace: resolveActiveWorkspace(loaded.config, loaded.defaultWorkspace),
     roleCardCount: loaded.cards.length,
+    ...(activeCard ? { activeRole: roleSummaryOf(activeCard) } : {}),
     memoryCount: memory.count,
     stats: { ...loaded.config.stats },
     run,
     queue,
     taskCounts: taskCountsOf(tasks),
+  }
+}
+
+/** 把角色卡正文压成成员配置卡片可读的简短介绍（保留开场与职责要点）。 */
+function roleSummaryOf(card: RoleCard): PersonRoleSummary {
+  const text = card.content
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line && !/^【[^】]+】$/.test(line) && !/^#+\s*/.test(line))
+    .map((line) => line.replace(/^(?:[-*•]|\d+[.)])\s*/, ''))
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 320)
+  return {
+    id: card.id,
+    name: card.name,
+    tags: [...card.tags],
+    intro: text,
+    ...(card.updatedAt ? { updatedAt: card.updatedAt } : {}),
   }
 }
 
@@ -1761,6 +2058,8 @@ export interface UpdatePersonInput {
   typeId?: string
   task?: string
   currentCardId?: string
+  teamMemberIds?: unknown
+  blueprintTools?: unknown
   cards?: unknown
   norms?: string
   model?: Partial<PersonModelSettings>
@@ -1825,6 +2124,33 @@ export function updatePerson(id: string, root: string, input: UpdatePersonInput)
   ) {
     loaded.config.currentCardId = loaded.cards[0]!.id
   }
+  if (input.teamMemberIds !== undefined) {
+    const teamMemberIds = sanitizeMemberIds(input.teamMemberIds, true)
+    const peopleById = new Map(listPeople(dir).map((person) => [person.id, person]))
+    for (const memberId of teamMemberIds) {
+      if (memberId === id) throw new FsError(400, '不能把当前人员添加为自己的成员')
+      if (!peopleById.has(memberId)) throw new FsError(404, `成员不存在：${memberId}`)
+    }
+    if (JSON.stringify(teamMemberIds) !== JSON.stringify(loaded.config.teamMemberIds ?? [])) {
+      if (teamMemberIds.length) loaded.config.teamMemberIds = teamMemberIds
+      else delete loaded.config.teamMemberIds
+      activity.push('更新了团队成员')
+    }
+  }
+  if (input.blueprintTools !== undefined) {
+    const blueprintTools = sanitizeBlueprintTools(input.blueprintTools, true)
+    const available = new Map(
+      listBlueprintTools(ensureProjectsRoot()).map((tool) => [tool.id, tool]),
+    )
+    for (const entry of blueprintTools) {
+      if (!available.has(entry.id)) throw new FsError(404, `蓝图不存在：${entry.id}`)
+    }
+    if (JSON.stringify(blueprintTools) !== JSON.stringify(loaded.config.blueprintTools ?? [])) {
+      if (blueprintTools.length) loaded.config.blueprintTools = blueprintTools
+      else delete loaded.config.blueprintTools
+      activity.push('更新了可用蓝图')
+    }
+  }
   if (input.norms !== undefined) {
     loaded.norms = normalizeNormsToBracket(str(input.norms).slice(0, MAX_NORMS_LENGTH))
     writeTextFile(normsPathOf(loaded.profileDir), loaded.norms)
@@ -1887,6 +2213,51 @@ export function updatePerson(id: string, root: string, input: UpdatePersonInput)
   }
   for (const text of activity) appendActivity(loaded.profileDir, 'settings_saved', text)
   return getPerson(id, dir)
+}
+
+/**
+ * 蓝图介绍变更后刷新所有引用该蓝图的人员上下文。
+ *
+ * 介绍保存在蓝图目录中并由所有人员共享；AGENTS.md 会内嵌启用蓝图的介绍，
+ * 因此保存介绍后必须重新生成相关人员的默认工作区与当前工作区上下文。
+ */
+export function refreshPeopleUsingBlueprint(
+  project: string,
+  assetPath: string,
+  root: string = resolvePeopleRoot(),
+): number {
+  const dir = ensurePeopleRoot(root)
+  const blueprintId = `${project}/${assetPath.replace(/\\/g, '/').replace(/^\.\/+/, '')}`
+  const types = loadTypes(dir)
+  let refreshed = 0
+  for (const summary of listPeople(dir)) {
+    try {
+      const loaded = tryLoadPerson(dir, summary.id)
+      if (!loaded) continue
+      if (!(loaded.config.blueprintTools ?? []).some((tool) => tool.id === blueprintId)) continue
+      let wrote = false
+      for (const workspace of activeBundleDirs(loaded)) {
+        try {
+          writeContextBundle(loaded, workspace, types)
+          wrote = true
+        } catch (err) {
+          console.warn(
+            `[人员] 蓝图上下文刷新失败（${summary.id} / ${workspace}）：${
+              err instanceof Error ? err.message : String(err)
+            }`,
+          )
+        }
+      }
+      if (wrote) refreshed += 1
+    } catch (err) {
+      console.warn(
+        `[人员] 读取蓝图上下文失败（${summary.id}）：${
+          err instanceof Error ? err.message : String(err)
+        }`,
+      )
+    }
+  }
+  return refreshed
 }
 
 export interface AddTaskInput {
@@ -2012,6 +2383,215 @@ export function getPersonTaskReport(
     content: fs.readFileSync(abs, 'utf8'),
     path: artifact.path,
     ...(artifact.title ? { title: artifact.title } : {}),
+  }
+}
+
+export interface TeamAssignmentInput {
+  memberId: string
+  title?: string
+  content: string
+}
+
+export interface TeamDelegatedArtifact extends PersonArtifact {
+  absolutePath: string
+  exists: boolean
+}
+
+export interface TeamDelegatedTask {
+  memberId: string
+  memberName: string
+  taskId: string
+  title: string
+  status: PersonTaskStatus
+  createdAt: number
+  startedAt?: number
+  finishedAt?: number
+  result?: string
+  error?: string
+  workspaceDir: string
+  artifacts: TeamDelegatedArtifact[]
+}
+
+export interface TeamDelegation {
+  delegationId: string
+  fromPersonId: string
+  fromPersonName: string
+  status: 'pending' | 'running' | 'completed' | 'partial' | 'failed'
+  finished: boolean
+  counts: {
+    total: number
+    pending: number
+    running: number
+    completed: number
+    failed: number
+    stopped: number
+  }
+  tasks: TeamDelegatedTask[]
+}
+
+function sanitizeTeamAssignments(raw: unknown): TeamAssignmentInput[] {
+  if (!Array.isArray(raw)) throw new FsError(400, 'assignments 必须是数组')
+  const out: TeamAssignmentInput[] = []
+  for (const item of raw.slice(0, 50)) {
+    if (item === null || typeof item !== 'object' || Array.isArray(item)) continue
+    const record = item as Record<string, unknown>
+    const memberId = str(record.memberId).trim()
+    const content = str(record.content).trim()
+    if (!memberId) throw new FsError(400, '成员任务缺少 memberId')
+    if (!content) throw new FsError(400, '成员任务内容不能为空')
+    out.push({
+      memberId,
+      ...(str(record.title).trim() ? { title: str(record.title).trim() } : {}),
+      content: content.slice(0, MAX_TASK_LENGTH),
+    })
+  }
+  if (out.length === 0) throw new FsError(400, '至少需要一条成员任务')
+  return out
+}
+
+function teamTaskHandoff(loaded: LoadedPerson, task: PersonTask): TeamDelegatedTask {
+  const workspaceDir = resolveActiveWorkspace(loaded.config, loaded.defaultWorkspace)
+  const artifacts = (task.artifacts ?? []).map((artifact) => {
+    const absolutePath = path.resolve(workspaceDir, artifact.path)
+    const visible =
+      isPathWithin(workspaceDir, absolutePath) && exists(absolutePath) && !isDirectory(absolutePath)
+    return {
+      ...artifact,
+      absolutePath: visible ? absolutePath : '',
+      exists: visible,
+    }
+  })
+  return {
+    memberId: loaded.id,
+    memberName: loaded.config.name,
+    taskId: task.id,
+    title: task.title,
+    status: task.status,
+    createdAt: task.createdAt,
+    ...(task.startedAt ? { startedAt: task.startedAt } : {}),
+    ...(task.finishedAt ? { finishedAt: task.finishedAt } : {}),
+    ...(task.result ? { result: task.result } : {}),
+    ...(task.error ? { error: task.error } : {}),
+    workspaceDir,
+    artifacts,
+  }
+}
+
+function delegationStatus(tasks: TeamDelegatedTask[]): Pick<
+  TeamDelegation,
+  'status' | 'finished' | 'counts'
+> {
+  const counts = {
+    total: tasks.length,
+    pending: tasks.filter((task) => task.status === 'pending').length,
+    running: tasks.filter((task) => task.status === 'running').length,
+    completed: tasks.filter((task) => task.status === 'completed').length,
+    failed: tasks.filter((task) => task.status === 'failed').length,
+    stopped: tasks.filter((task) => task.status === 'stopped').length,
+  }
+  const active = counts.pending + counts.running
+  const finished = active === 0
+  const status: TeamDelegation['status'] =
+    counts.running > 0 || counts.pending > 0
+      ? counts.running > 0
+        ? 'running'
+        : 'pending'
+      : counts.completed === counts.total
+        ? 'completed'
+        : counts.completed > 0
+          ? 'partial'
+          : 'failed'
+  return { status, finished, counts }
+}
+
+/** 把任务派发给已配置的团队成员，并启动每位成员的队列 */
+export async function dispatchTeamTasks(
+  managerId: string,
+  root: string,
+  rawAssignments: unknown,
+  options: { autoRun?: boolean } = {},
+): Promise<TeamDelegation> {
+  const dir = ensurePeopleRoot(root)
+  const manager = loadPerson(dir, managerId)
+  const teamMemberIds = new Set(manager.config.teamMemberIds ?? [])
+  if (teamMemberIds.size === 0) {
+    throw new FsError(400, '当前人员还没有配置团队成员')
+  }
+  const assignments = sanitizeTeamAssignments(rawAssignments)
+  const members = new Map(listPeople(dir).map((person) => [person.id, person]))
+  for (const assignment of assignments) {
+    if (!teamMemberIds.has(assignment.memberId)) {
+      throw new FsError(400, `成员不在当前人员的团队中：${assignment.memberId}`)
+    }
+    if (!members.has(assignment.memberId)) {
+      throw new FsError(404, `成员不存在：${assignment.memberId}`)
+    }
+  }
+
+  const delegationId = newRecordId('delegation')
+  const memberIds = new Set<string>()
+  for (const assignment of assignments) {
+    addPersonTask(assignment.memberId, dir, {
+      ...(assignment.title ? { title: assignment.title } : {}),
+      content: assignment.content,
+      source: {
+        kind: 'team',
+        fromPersonId: managerId,
+        delegationId,
+      },
+    })
+    memberIds.add(assignment.memberId)
+  }
+  if (options.autoRun !== false) {
+    for (const memberId of memberIds) {
+      try {
+        await runPerson(memberId, dir)
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err)
+        if (message.includes('正在执行中') || message.includes('没有待执行的任务')) continue
+        throw err
+      }
+    }
+  }
+  appendActivity(
+    manager.profileDir,
+    'team_dispatched',
+    `向 ${memberIds.size} 位成员派发了 ${assignments.length} 个任务`,
+  )
+  return getTeamDelegation(managerId, dir, delegationId)
+}
+
+/** 读取一次成员派发的实时状态、结果与产物 */
+export function getTeamDelegation(
+  managerId: string,
+  root: string,
+  delegationId: string,
+): TeamDelegation {
+  if (!/^[A-Za-z0-9_-]{1,80}$/.test(delegationId)) {
+    throw new FsError(400, '派发 id 非法')
+  }
+  const dir = ensurePeopleRoot(root)
+  const manager = loadPerson(dir, managerId)
+  const tasks: TeamDelegatedTask[] = []
+  for (const summary of listPeople(dir)) {
+    const loaded = tryLoadPerson(dir, summary.id)
+    if (!loaded) continue
+    const matched = filterExistingArtifacts(loaded, readTasks(loaded)).filter(
+      (task) =>
+        task.source?.kind === 'team' &&
+        task.source.fromPersonId === managerId &&
+        task.source.delegationId === delegationId,
+    )
+    for (const task of matched) tasks.push(teamTaskHandoff(loaded, task))
+  }
+  if (tasks.length === 0) throw new FsError(404, '成员派发任务不存在')
+  tasks.sort((a, b) => a.createdAt - b.createdAt)
+  return {
+    delegationId,
+    fromPersonId: managerId,
+    fromPersonName: manager.config.name,
+    ...delegationStatus(tasks),
+    tasks,
   }
 }
 
@@ -2663,6 +3243,24 @@ export async function handlePersonnelRequest(deps: PersonnelHttpDeps): Promise<b
   }
 
   const action = segments.slice(1).join('/')
+  if (action === 'team/dispatch' && method === 'POST') {
+    const body = await readJson(req)
+    const delegation = await dispatchTeamTasks(id, root, body.assignments, {
+      autoRun: body.autoRun !== false,
+    })
+    sendJson(res, 201, { ok: true, delegation })
+    return true
+  }
+  if (
+    segments[1] === 'team' &&
+    segments[2] === 'delegations' &&
+    segments.length === 4 &&
+    method === 'GET'
+  ) {
+    const delegation = getTeamDelegation(id, root, assertSafePersonId(segments[3]!))
+    sendJson(res, 200, { ok: true, delegation })
+    return true
+  }
   if (action === 'tasks' && method === 'POST') {
     const body = await readJson(req)
     const source = body.source ? normalizeTaskSource(body.source) : undefined

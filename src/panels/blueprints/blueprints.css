@@ -1,0 +1,265 @@
+/*
+ * 工具 · 蓝图：与成员页一致的卡片配置界面。
+ * 通用布局 / 卡片 / 选择弹窗复用 personnel.css，这里只保留蓝图特有样式。
+ */
+
+.bpt-tab {
+  min-width: 0;
+}
+
+.bpt-config-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--border));
+  border-radius: 14px;
+  background:
+    linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--accent) 18%, transparent),
+      color-mix(in srgb, var(--accent) 7%, transparent)
+    ),
+    var(--bg-panel-header);
+  color: var(--accent);
+}
+
+.bpt-config-icon.broken {
+  border-color: color-mix(in srgb, var(--error) 34%, var(--border));
+  background: color-mix(in srgb, var(--error) 9%, var(--bg-panel-header));
+  color: var(--error);
+}
+
+.bpt-config-card.off {
+  background:
+    linear-gradient(145deg, color-mix(in srgb, var(--text-dim) 4%, transparent), transparent 72%),
+    var(--pp-card-bg);
+}
+
+.bpt-config-card.off::before {
+  background: var(--text-disabled);
+  opacity: 0.5;
+}
+
+.bpt-config-switch {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-dim);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.bpt-config-switch .pp-switch.on + span {
+  color: var(--accent);
+}
+
+.pp-team-current.dim {
+  background: var(--bg-input);
+  color: var(--text-dim);
+}
+
+.bpt-card-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.bpt-card-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-dim);
+  font-family: var(--font-ui);
+  font-size: var(--font-xs);
+  cursor: pointer;
+}
+
+.bpt-card-action:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent) 22%, transparent);
+  background: var(--pp-tint);
+  color: var(--accent);
+}
+
+.bpt-card-action.danger:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--error) 24%, transparent);
+  background: color-mix(in srgb, var(--error) 9%, transparent);
+  color: var(--error);
+}
+
+.bpt-card-action:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.bpt-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 32px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-input);
+  color: var(--text-dim);
+}
+
+.bpt-search:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--pp-tint);
+}
+
+.bpt-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--font-sm);
+}
+
+.bpt-picker-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bpt-picker-toolbar .bpt-search {
+  flex: 1 1 320px;
+}
+
+.bpt-picker-card {
+  min-height: 168px;
+}
+
+.bpt-picker-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  min-width: 0;
+  padding-right: 20px;
+}
+
+.bpt-row-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
+  border-radius: 9px;
+  background: var(--pp-tint);
+  color: var(--accent);
+}
+
+.bpt-row-icon.broken {
+  border-color: color-mix(in srgb, var(--error) 32%, var(--border));
+  background: color-mix(in srgb, var(--error) 9%, transparent);
+  color: var(--error);
+}
+
+.bpt-picker-card-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bpt-picker-card-title > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+  font-size: var(--font-md);
+  font-weight: 650;
+}
+
+.bpt-picker-card-title small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 400;
+}
+
+.bpt-badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 16px;
+  padding: 0 5px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  border-radius: 5px;
+  background: var(--pp-tint);
+  color: var(--accent);
+  font-size: 9.5px;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+}
+
+.bpt-picker-intro {
+  min-height: 3.6em;
+  color: var(--text-dim);
+  font-size: var(--font-xs);
+  line-height: 1.6;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.bpt-picker-intro.empty {
+  color: var(--warning);
+}
+
+.bpt-picker-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  color: var(--text-dim);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bpt-picker-meta i {
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-input);
+  font-size: 9.5px;
+  font-style: normal;
+  line-height: 1.65;
+}
+
+.bpt-edit-intro {
+  width: 100%;
+  min-height: 190px;
+  resize: vertical;
+}
+
+@media (max-width: 1000px) {
+  .bpt-config-switch span {
+    display: none;
+  }
+}

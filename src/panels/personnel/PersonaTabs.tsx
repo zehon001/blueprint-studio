@@ -324,7 +324,7 @@ export function RoleCardsTab(props: PersonaTabProps) {
                   disabled={props.busy}
                   polishKind="card"
                   leadLabel="开场"
-                  suggestions={['职责', '工作原则', '语气', '边界', '输出格式']}
+                  suggestions={['职责', '工作原则', '语气', '边界', '输出格式', '记忆']}
                   onPolish={async (section, others) => {
                     const result = await personnelApi.polish(props.detail.id, {
                       kind: 'card',

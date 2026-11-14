@@ -5,6 +5,7 @@
  */
 import type {
   PersonDetail,
+  PersonBlueprintTool,
   PersonMemory,
   PersonModelSettings,
   PersonQueueState,
@@ -87,6 +88,8 @@ export interface PersonUpdatePatch {
   task?: string
   parallelism?: number
   currentCardId?: string
+  teamMemberIds?: string[]
+  blueprintTools?: PersonBlueprintTool[]
   cards?: RoleCard[]
   norms?: string
   model?: Partial<PersonModelSettings>

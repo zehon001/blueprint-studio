@@ -31,7 +31,8 @@ import * as libraryApi from './library'
 import * as pluginsApi from './plugins/registry'
 import * as executorApi from './plugins/executor'
 import * as transpileApi from './transpile'
-import { handlePersonnelRequest } from './personnel'
+import { handlePersonnelRequest, refreshPeopleUsingBlueprint } from './personnel'
+import { handleBlueprintsRequest } from './blueprints'
 import { WsDebugHub } from './ws'
 import { agentGateway } from './agents/handler'
 import { AGENT_PLATFORMS, type AgentPlatform } from './agents/types'
@@ -261,6 +262,21 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
       sendJson,
     })
     if (personnelHandled) return
+
+    // 工具：扫描项目蓝图 + 保存面向团队的介绍（不修改蓝图项目文件）
+    const blueprintsHandled = await handleBlueprintsRequest({
+      req,
+      res,
+      pathname,
+      readJson,
+      sendJson,
+      projectsRoot: PROJECTS_ROOT,
+      project: url.searchParams.get('project'),
+      onMetaSaved: ({ project, assetPath }) => {
+        refreshPeopleUsingBlueprint(project, assetPath)
+      },
+    })
+    if (blueprintsHandled) return
 
     if (pathname === '/api/projects' && req.method === 'GET') {
       sendJson(res, 200, { ok: true, root: PROJECTS_ROOT, projects: fsApi.listProjects(PROJECTS_ROOT) })

@@ -12,11 +12,13 @@ import {
   buildPersonWorkspace,
   clearPersonMemory,
   createPerson,
+  dispatchTeamTasks,
   deletePersonTask,
   deletePerson,
   getPerson,
   getPersonMemory,
   getPersonTaskReport,
+  getTeamDelegation,
   listPeople,
   loadTypes,
   movePersonTask,
@@ -520,6 +522,67 @@ describe('任务看板', () => {
       task = getPerson(person.id, root).tasks.find((item) => item.id === taskId)
       assert.equal(task?.status, 'completed')
       assert.equal(task?.result, '执行完成')
+    })
+  })
+
+  test('团队成员派发写入成员看板、生成派发工具并回读交付产物', async () => {
+    await withRootAsync(async (root) => {
+      const manager = createPerson(root, { name: '稳定性观测助手' })
+      const dolphin = createPerson(root, { name: 'Dolphin报表助手' })
+      const seal = createPerson(root, { name: 'Seal报表助手' })
+      updatePerson(manager.id, root, { teamMemberIds: [dolphin.id, seal.id] })
+
+      const managerDetail = getPerson(manager.id, root)
+      assert.deepEqual(managerDetail.config.teamMemberIds, [dolphin.id, seal.id])
+      const agents = fs.readFileSync(path.join(managerDetail.defaultWorkspace, 'AGENTS.md'), 'utf8')
+      assert.match(agents, /团队成员（可派发）/)
+      assert.match(agents, /Dolphin报表助手/)
+      assert.match(agents, /Seal报表助手/)
+      const toolFile = path.join(managerDetail.defaultWorkspace, 'tools', 'team-dispatch.mjs')
+      const tool = fs.readFileSync(toolFile, 'utf8')
+      assert.match(tool, new RegExp(manager.id))
+      assert.doesNotMatch(tool, /__MANAGER_ID__/)
+
+      const delegation = await dispatchTeamTasks(
+        manager.id,
+        root,
+        [
+          {
+            memberId: dolphin.id,
+            title: 'Dolphin 周抽查',
+            content: '查询 Dolphin 指定窗口错误报表',
+          },
+        ],
+        { autoRun: false },
+      )
+      assert.equal(delegation.status, 'pending')
+      assert.equal(delegation.counts.pending, 1)
+      const delegated = delegation.tasks[0]!
+      assert.equal(delegated.memberId, dolphin.id)
+      assert.equal(delegated.memberName, 'Dolphin报表助手')
+
+      const dolphinTask = getPerson(dolphin.id, root).tasks.find(
+        (task) => task.id === delegated.taskId,
+      )!
+      assert.equal(dolphinTask.source?.kind, 'team')
+      assert.equal(dolphinTask.source?.fromPersonId, manager.id)
+      assert.equal(dolphinTask.source?.delegationId, delegation.delegationId)
+
+      const reportRel = 'reports/dolphin-handoff.json'
+      const reportAbs = path.join(dolphin.defaultWorkspace, reportRel)
+      fs.mkdirSync(path.dirname(reportAbs), { recursive: true })
+      fs.writeFileSync(reportAbs, '{"component":"dolphin"}\n', 'utf8')
+      settleTask(dolphin.defaultWorkspace, delegated.taskId, 'completed', {
+        result: 'Dolphin 已交付',
+        artifacts: [{ path: reportRel, kind: 'json', title: 'Dolphin handoff' }],
+      })
+
+      const completed = getTeamDelegation(manager.id, root, delegation.delegationId)
+      assert.equal(completed.status, 'completed')
+      assert.equal(completed.finished, true)
+      assert.equal(completed.tasks[0]?.result, 'Dolphin 已交付')
+      assert.equal(completed.tasks[0]?.artifacts[0]?.absolutePath, reportAbs)
+      assert.equal(completed.tasks[0]?.artifacts[0]?.exists, true)
     })
   })
 

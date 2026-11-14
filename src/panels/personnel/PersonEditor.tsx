@@ -12,11 +12,14 @@ import {
   Settings2,
   Square,
   UserRound,
+  UsersRound,
+  Workflow,
   X,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import type { PersonDetail, PersonSummary, PersonType } from '@/shared/personnel'
 import { Icon } from '@/shell/ui/Icon'
+import { BlueprintToolsTab } from '../blueprints/BlueprintToolsTab'
 import { personnelApi } from './api'
 import { AddTaskDialog } from './AddTaskDialog'
 import { queueStatusMeta } from './format'
@@ -28,17 +31,21 @@ import {
 import { OverviewTab } from './OverviewTab'
 import { MemoryTab, NormsTab, RoleCardsTab } from './PersonaTabs'
 import { GeneralTab, ModelTab, WorkspaceTab } from './SettingsTabs'
+import { TeamMembersTab } from './TeamMembersTab'
 
 interface PersonEditorProps {
   person: PersonSummary
   detail: PersonDetail
+  people: PersonSummary[]
   types: PersonType[]
   onRefresh: () => Promise<void>
   onEditTypes: () => void
 }
 
-type NavGroup = 'overview' | 'persona' | 'settings'
+type NavGroup = 'overview' | 'persona' | 'team' | 'tools' | 'settings'
 type PersonaTab = 'cards' | 'norms' | 'memory'
+type TeamTab = 'members'
+type ToolsTab = 'blueprints'
 type SettingsTab = 'general' | 'model' | 'workspace'
 
 const NAV_GROUPS: Array<{
@@ -57,6 +64,18 @@ const NAV_GROUPS: Array<{
       { id: 'norms', label: '规范' },
       { id: 'memory', label: '记忆' },
     ],
+  },
+  {
+    id: 'team',
+    label: '团队',
+    icon: UsersRound,
+    subs: [{ id: 'members', label: '成员' }],
+  },
+  {
+    id: 'tools',
+    label: '工具',
+    icon: Workflow,
+    subs: [{ id: 'blueprints', label: '蓝图' }],
   },
   {
     id: 'settings',
@@ -90,10 +109,20 @@ function store(key: string, value: string): void {
 export function PersonEditor(props: PersonEditorProps) {
   const { person, detail, types, onRefresh } = props
   const [group, setGroup] = useState<NavGroup>(() =>
-    readStored<NavGroup>('bps.personnel.nav.group', ['overview', 'persona', 'settings'], 'overview'),
+    readStored<NavGroup>(
+      'bps.personnel.nav.group',
+      ['overview', 'persona', 'team', 'tools', 'settings'],
+      'overview',
+    ),
   )
   const [personaTab, setPersonaTab] = useState<PersonaTab>(() =>
     readStored<PersonaTab>('bps.personnel.nav.persona', ['cards', 'norms', 'memory'], 'cards'),
+  )
+  const [teamTab, setTeamTab] = useState<TeamTab>(() =>
+    readStored<TeamTab>('bps.personnel.nav.team', ['members'], 'members'),
+  )
+  const [toolsTab, setToolsTab] = useState<ToolsTab>(() =>
+    readStored<ToolsTab>('bps.personnel.nav.tools', ['blueprints'], 'blueprints'),
   )
   const [settingsTab, setSettingsTab] = useState<SettingsTab>(() =>
     readStored<SettingsTab>(
@@ -123,6 +152,12 @@ export function PersonEditor(props: PersonEditorProps) {
   useEffect(() => {
     store('bps.personnel.nav.persona', personaTab)
   }, [personaTab])
+  useEffect(() => {
+    store('bps.personnel.nav.team', teamTab)
+  }, [teamTab])
+  useEffect(() => {
+    store('bps.personnel.nav.tools', toolsTab)
+  }, [toolsTab])
   useEffect(() => {
     store('bps.personnel.nav.settings', settingsTab)
   }, [settingsTab])
@@ -211,8 +246,17 @@ export function PersonEditor(props: PersonEditorProps) {
     }
   }
 
-  const subTabs = group === 'persona' ? NAV_GROUPS[1]!.subs : group === 'settings' ? NAV_GROUPS[2]!.subs : []
-  const activeSub = group === 'persona' ? personaTab : group === 'settings' ? settingsTab : ''
+  const subTabs = NAV_GROUPS.find((item) => item.id === group)?.subs ?? []
+  const activeSub =
+    group === 'persona'
+      ? personaTab
+      : group === 'team'
+        ? teamTab
+        : group === 'tools'
+          ? toolsTab
+          : group === 'settings'
+            ? settingsTab
+            : ''
 
   return (
     <div className={`pp-editor${busy ? ' pp-busy' : ''}`}>
@@ -391,6 +435,8 @@ export function PersonEditor(props: PersonEditorProps) {
                       className={`pp-nav-tab${active ? ' on' : ''}`}
                       onClick={() => {
                         if (group === 'persona') setPersonaTab(item.id as PersonaTab)
+                        else if (group === 'team') setTeamTab(item.id as TeamTab)
+                        else if (group === 'tools') setToolsTab(item.id as ToolsTab)
                         else setSettingsTab(item.id as SettingsTab)
                       }}
                     >
@@ -425,6 +471,28 @@ export function PersonEditor(props: PersonEditorProps) {
             </div>
             <div className="pp-tab-pane" hidden={group !== 'persona' || personaTab !== 'memory'}>
               <MemoryTab key={person.id} detail={detail} busy={busy} onRefresh={onRefresh} />
+            </div>
+            <div className="pp-tab-pane" hidden={group !== 'team' || teamTab !== 'members'}>
+              <TeamMembersTab
+                key={person.id}
+                current={person}
+                people={props.people}
+                types={types}
+                teamMemberIds={detail.config.teamMemberIds ?? []}
+                busy={busy}
+                onRefresh={onRefresh}
+              />
+            </div>
+            <div className="pp-tab-pane" hidden={group !== 'tools' || toolsTab !== 'blueprints'}>
+              <BlueprintToolsTab
+                key={person.id}
+                personId={person.id}
+                personName={person.name}
+                tools={detail.config.blueprintTools ?? []}
+                busy={busy}
+                active={group === 'tools' && toolsTab === 'blueprints'}
+                onRefresh={onRefresh}
+              />
             </div>
             <div className="pp-tab-pane" hidden={group !== 'settings' || settingsTab !== 'general'}>
               <GeneralTab

@@ -324,6 +324,7 @@ export function PersonnelPage({ active }: PersonnelPageProps) {
               key={selected.id}
               person={selected}
               detail={detail}
+              people={people}
               types={types}
               onRefresh={refreshAll}
               onEditTypes={() => setTypesOpen(true)}

@@ -125,10 +125,23 @@ export function taskTitleFromContent(content: string): string {
 export function normalizeTaskSource(raw: unknown): PersonTaskSource | undefined {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return undefined
   const o = raw as Partial<PersonTaskSource>
-  const kind = str(o.kind) === 'blueprint' ? 'blueprint' : str(o.kind) === 'manual' ? 'manual' : ''
+  const rawKind = str(o.kind)
+  const kind =
+    rawKind === 'blueprint' || rawKind === 'team' || rawKind === 'manual'
+      ? rawKind
+      : ''
   if (!kind) return undefined
   const out: PersonTaskSource = { kind }
-  for (const key of ['project', 'assetPath', 'graphName', 'nodeId', 'runId', 'resumeOf'] as const) {
+  for (const key of [
+    'project',
+    'assetPath',
+    'graphName',
+    'nodeId',
+    'runId',
+    'resumeOf',
+    'fromPersonId',
+    'delegationId',
+  ] as const) {
     const value = str(o[key]).trim()
     if (value) out[key] = value.slice(0, 500)
   }

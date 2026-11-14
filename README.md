@@ -40,14 +40,24 @@ npm run build     # 生产构建（后端可直接托管 dist/）
   `~/.dsh/settings.yaml`，权限预设读 profile 的 `cordis.patch.yml`
   （`@deepseek-ai/dsh-permission-presets`）；会话连线时按上游节点的平台取对应目录。
 
-DSH 连接：编排插件**不自行监听端口**，REST 网关挂在 DSH web 宿主上（契约见
-`server/agents/types.ts`）。服务端自动探测 `127.0.0.1:49300` / `8787`，或用环境变量
-`BP_DSH_URL` 指定。认证二选一：`BP_DSH_TOKEN`（插件配置的 apiToken，常驻推荐）或
-`BP_DSH_CONNECT_TOKEN`（DSH 启动令牌，GUI 地址 `?token=` 里取）。启动方式：
+DSH 连接：编排插件提供独立回环 REST 服务，默认 `http://127.0.0.1:49301`
+（契约见 `server/agents/types.ts`），可用环境变量 `BP_DSH_URL` 覆盖。认证优先读
+`BP_DSH_TOKEN`；未设置时自动读取 `~/.dsh/profiles/<profile>/cordis.patch.yml` 中
+`dsh-plugin-orchestrator` 条目的 `apiToken`。启动方式：
 
 ```bash
-BP_DSH_URL=http://127.0.0.1:8787 BP_DSH_TOKEN=<apiToken> npm run server
+BP_DSH_URL=http://127.0.0.1:49301 BP_DSH_TOKEN=<apiToken> npm run server
 ```
+
+编排插件源码已随仓库放在 `vendor/dsh-plugin-orchestrator/`。首次使用或修改插件源码后，
+安装到桌面 profile 并重启 DSH：
+
+```bash
+./vendor/dsh-plugin-orchestrator/scripts/install-desktop.sh
+```
+
+该脚本会把 `file:<本仓库>/vendor/dsh-plugin-orchestrator` 写入
+`~/.dsh/profiles/desktop/package.json`，重新安装依赖并做静态检查。
 
 最小化示例见 `_projects/agent-smoke/`
 （开始 → 创建 Agent 会话 → 发送 Agent 消息 → 打印「完毕」）。
@@ -76,6 +86,10 @@ BP_DSH_URL=http://127.0.0.1:8787 BP_DSH_TOKEN=<apiToken> npm run server
 - **并行执行**：人员设置中的「并行数」（1–8，默认 1）。并行数大于 1 且 `pending/` 中仍有多个
   任务时，AGENTS.md 强制要求执行会话采用「主会话 + 子会话 / 子智能体」；主会话是唯一看板写者，
   子会话只领取执行并回传结果，避免多个会话并发抢写看板。
+- **成员任务派发**：配置了团队成员的人员会生成 `tools/team-dispatch.mjs`。执行会话可以提交
+  `team-plan.json`，把自包含任务写入成员看板、启动成员队列并等待全部终态，再读取成员的结果、
+  错误与产物绝对路径。成员关系不再只是展示信息；稳定性观测助手用它把 Dolphin / Seal 观测项
+  派给两位专职报表助手，收齐交付后汇总成最终报告。
 - **蓝图联动**：蓝图通过 `personnel.dispatch` 节点把一份任务写入一位人员的 `pending/`
   （节点输入暴露「人员」和「任务内容」，内容可连线或直接在引脚填写；任务标题、立即执行、
   等待完成通知、来源备注在检视器「内部设置」中配置，标题留空时取任务内容第一行），
