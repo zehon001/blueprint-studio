@@ -1,5 +1,5 @@
 /*
- * Blueprint Studio v2 —— 项目管理器页样式（T0.6）
+ * 项目空间：主列表与创建卡片沿用人员设置页的视觉层级。
  *
  * 颜色 / 间距 / 圆角 / 字号 / 字体全部引用 src/shell/theme/theme.css 的 token（var(--*)），
  * 不硬编码任何色值；个别结构性尺寸（列最小宽 / 标题倍率）用 calc() 基于 token 推导。
@@ -17,8 +17,8 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: var(--space-8) var(--space-6);
-  background: var(--bg-app);
+  padding: var(--space-6) var(--space-7) var(--space-8);
+  background: var(--surface-gradient), var(--bg-app);
   color: var(--text);
   font-family: var(--font-ui);
   font-size: var(--font-md);
@@ -28,33 +28,54 @@ body {
 .pm-header {
   width: 100%;
   max-width: calc(var(--space-8) * 32); /* 1280px */
-  margin-bottom: var(--space-7);
+  margin-bottom: var(--space-8);
 }
 
 .pm-header-title {
   display: flex;
   align-items: center;
   gap: var(--space-3);
+  flex-wrap: wrap;
 }
 
 .pm-brand {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  color: var(--accent);
-}
-
-.pm-header h1 {
-  margin: 0;
-  font-size: 22px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
   color: var(--text);
+  font-size: var(--font-lg);
+  font-weight: 600;
 }
 
-.pm-subtitle {
-  margin: var(--space-1) 0 0 var(--space-8);
+.pm-brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-8);
+  height: var(--space-8);
+  border: 1px solid var(--surface-tint-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface-tint);
+  color: var(--accent-hover);
+}
+
+.pm-intro {
+  width: 100%;
+  max-width: calc(var(--space-8) * 32);
+  margin-bottom: var(--space-6);
+}
+.pm-eyebrow {
+  color: var(--text-dim);
   font-size: var(--font-sm);
+}
+.pm-intro h1 {
+  margin: var(--space-2) 0;
+  font-size: var(--font-title);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.pm-intro p {
+  margin: 0;
   color: var(--text-dim);
 }
 
@@ -68,56 +89,79 @@ body {
   font-size: 10px;
 }
 
-/* ============ 三栏卡片 ============ */
+/* ============ 主列表 + 右侧操作卡片 ============ */
 
 .pm-columns {
   width: 100%;
   max-width: calc(var(--space-8) * 32); /* 1280px */
   display: grid;
-  grid-template-columns: repeat(3, minmax(280px, 1fr));
-  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.85fr);
+  grid-template-areas: 'projects create' 'projects import';
+  gap: var(--space-5);
   align-items: start;
 }
 
 .pm-card {
-  background: var(--bg-panel);
+  background: var(--surface-gradient), var(--bg-panel);
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-5);
+  border-radius: var(--radius-xl);
+  padding: var(--space-6);
   box-sizing: border-box;
-  transition:
-    border-color var(--dur-normal) ease,
-    box-shadow var(--dur-normal) ease,
-    transform var(--dur-normal) ease;
+  min-width: 0;
+  box-shadow: var(--shadow-card);
 }
 
-.pm-card:hover {
-  border-color: var(--border-strong);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
-  transform: translateY(-1px);
+.pm-card--projects {
+  grid-area: projects;
+}
+.pm-card--create {
+  grid-area: create;
+}
+.pm-card--import {
+  grid-area: import;
 }
 
 .pm-card-title {
-  margin: 0 0 var(--space-4);
-  padding-bottom: var(--space-3);
-  font-size: var(--font-md);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-5);
+  font-size: var(--font-lg);
   font-weight: 600;
   color: var(--text);
-  border-bottom: 1px solid var(--border);
+}
+.pm-card-title > svg {
+  color: var(--accent-hover);
+}
+.pm-card-description {
+  margin: calc(var(--space-3) * -1) 0 var(--space-5);
+  color: var(--text-dim);
+  font-size: var(--font-sm);
+}
+.pm-project-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--space-5);
+  height: var(--space-5);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-md);
+  background: var(--bg-input);
+  color: var(--text-dim);
+  font-size: var(--font-xs);
+  font-weight: 500;
 }
 
 .pm-root {
-  margin: calc(var(--space-3) * -1) 0 var(--space-3);
+  margin: var(--space-3) 0 0;
   font-family: var(--font-mono);
   font-size: var(--font-xs);
   color: var(--text-disabled);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .pm-section-subtitle {
-  margin: var(--space-4) 0 var(--space-2);
+  margin: var(--space-4) 0 var(--space-3);
   font-size: var(--font-xs);
   font-weight: 600;
   color: var(--text-dim);
@@ -200,7 +244,7 @@ body {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-3);
 }
 
 .pm-recent-item {
@@ -208,19 +252,35 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-3);
-  background: var(--bg-input);
+  padding: var(--space-4);
+  background: var(--bg-panel);
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  transition: border-color var(--dur-fast) ease;
+  border-radius: var(--radius-lg);
+  transition:
+    border-color var(--dur-fast) ease,
+    background-color var(--dur-fast) ease;
 }
 
 .pm-recent-item:hover {
-  border-color: var(--border-strong);
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--border));
+  background: color-mix(in srgb, var(--accent) 4%, var(--bg-panel));
 }
 
 .pm-recent-info {
+  flex: 1;
   min-width: 0;
+}
+.pm-project-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-8);
+  height: var(--space-8);
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-tint);
+  color: var(--accent-hover);
 }
 
 .pm-recent-name {
@@ -241,14 +301,15 @@ body {
 }
 
 .pm-recent-meta {
+  margin-top: var(--space-1);
   font-size: var(--font-xs);
   color: var(--text-disabled);
 }
 
 .pm-recent-actions {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+  align-items: center;
+  gap: var(--space-2);
   flex-shrink: 0;
 }
 
@@ -284,10 +345,10 @@ body {
 .pm-input {
   box-sizing: border-box;
   width: 100%;
-  height: 34px;
+  height: var(--space-8);
   padding: 0 var(--space-3);
   background: var(--bg-input);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
   color: var(--text);
   font-family: var(--font-ui);
@@ -301,7 +362,7 @@ body {
 
 .pm-input:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 2px rgba(91, 140, 255, 0.18);
+  box-shadow: 0 0 0 3px var(--surface-tint-strong);
 }
 
 .pm-input::placeholder {
@@ -316,7 +377,8 @@ body {
 .pm-hint {
   margin: var(--space-3) 0 0;
   font-size: var(--font-xs);
-  color: var(--text-disabled);
+  color: var(--text-dim);
+  line-height: 1.8;
 }
 
 /* ============ 模板选择卡 ============ */
@@ -325,7 +387,8 @@ body {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  margin-bottom: var(--space-4);
+  margin-top: var(--space-2);
+  margin-bottom: var(--space-5);
 }
 
 .pm-template {
@@ -334,9 +397,9 @@ body {
   gap: var(--space-3);
   text-align: left;
   padding: var(--space-3);
-  background: var(--bg-input);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-md);
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
   cursor: pointer;
   font-family: var(--font-ui);
   transition:
@@ -349,7 +412,7 @@ body {
 }
 
 .pm-template.selected {
-  border-color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--border));
   background: var(--selection);
 }
 
@@ -386,7 +449,7 @@ body {
   height: 20px;
   border-radius: 50%;
   background: var(--accent);
-  color: #fff;
+  color: var(--text-on-accent);
 }
 
 .pm-template-name {
@@ -403,10 +466,14 @@ body {
 /* ============ 按钮 ============ */
 
 .pm-btn {
-  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  height: var(--space-7);
   padding: 0 var(--space-4);
   border-radius: var(--radius-md);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border);
   background: var(--bg-input);
   color: var(--text);
   font-family: var(--font-ui);
@@ -422,7 +489,7 @@ body {
 .pm-btn.primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--text-on-accent);
 }
 
 .pm-btn.primary:hover {
@@ -438,8 +505,11 @@ body {
 }
 
 .pm-btn.ghost {
+  width: var(--space-7);
+  padding: 0;
   background: transparent;
-  color: var(--text-dim);
+  color: var(--text-disabled);
+  border-color: transparent;
 }
 
 .pm-btn.ghost:hover {
@@ -448,9 +518,91 @@ body {
 }
 
 .pm-btn.block {
-  display: block;
+  display: flex;
+  height: var(--space-8);
   width: 100%;
   box-sizing: border-box;
+}
+
+.pm-btn.pm-open {
+  background: var(--surface-tint);
+  color: var(--accent-hover);
+  border-color: var(--surface-tint-strong);
+}
+.pm-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.pm-storage {
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+.pm-storage summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  list-style: none;
+  cursor: pointer;
+  color: var(--text-dim);
+  font-size: var(--font-xs);
+}
+.pm-storage summary::-webkit-details-marker {
+  display: none;
+}
+.pm-storage[open] summary > svg {
+  transform: rotate(90deg);
+}
+
+@media (max-width: 1000px) {
+  .pm-page {
+    padding: var(--space-6);
+  }
+  .pm-columns {
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 0.9fr);
+    gap: var(--space-4);
+  }
+  .pm-card {
+    padding: var(--space-5);
+  }
+  .pm-recent-item {
+    flex-wrap: wrap;
+  }
+  .pm-recent-actions {
+    margin-left: auto;
+  }
+}
+@media (max-width: 760px) {
+  .pm-columns {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'projects' 'create' 'import';
+  }
+  .pm-header {
+    margin-bottom: var(--space-6);
+  }
+  .pm-badge {
+    margin-left: auto;
+  }
+  .pm-version {
+    display: none;
+  }
+}
+@media (max-width: 480px) {
+  .pm-page {
+    padding: var(--space-5) var(--space-4);
+  }
+  .pm-header-title {
+    gap: var(--space-3);
+  }
+  .pm-badge {
+    margin-left: 0;
+  }
+  .pm-recent-item {
+    gap: var(--space-2);
+  }
+  .pm-project-icon {
+    display: none;
+  }
 }
 
 .pm-btn:focus-visible {

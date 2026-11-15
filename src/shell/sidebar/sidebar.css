@@ -1,42 +1,56 @@
-/* 左侧后台式导航（首页 / 蓝图）—— 全部引用 theme.css token。 */
+/* 应用导航：与人员设置共用圆角、柔和选中态和内容层级。 */
 .app-sidebar {
   flex: none;
   width: 168px;
   min-width: 168px;
   display: flex;
   flex-direction: column;
+  padding: var(--space-5) var(--space-2) var(--space-3);
+  box-sizing: border-box;
   background: var(--bg-panel);
   border-right: 1px solid var(--border);
   overflow: hidden;
+}
+
+.app-sidebar-caption {
+  padding: 0 var(--space-3) var(--space-3);
+  color: var(--text-disabled);
+  font-size: var(--font-xs);
+  font-weight: 500;
+  letter-spacing: 0.08em;
 }
 
 .app-sidebar-menu {
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: var(--space-3) var(--space-2);
-  background: var(--bg-panel-header);
+  gap: var(--space-1);
   overflow-y: auto;
 }
 
 .app-sidebar-item {
   flex: none;
   width: 100%;
-  display: inline-flex;
+  box-sizing: border-box;
+  display: flex;
   align-items: center;
-  gap: var(--space-2);
-  height: 34px;
-  padding: 0 var(--space-2);
-  border: none;
-  border-radius: var(--radius-sm);
+  gap: var(--space-3);
+  min-height: var(--space-8);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--text-dim);
-  font-size: var(--font-sm);
+  font-size: var(--font-md);
   font-family: var(--font-ui);
   text-align: left;
+  text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
+  transition:
+    background-color var(--dur-fast) ease,
+    color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease;
 }
 
 .app-sidebar-item:hover {
@@ -45,6 +59,57 @@
 }
 
 .app-sidebar-item.active {
-  color: var(--accent);
-  background: var(--selection);
+  color: var(--accent-hover);
+  background: var(--surface-tint-strong);
+  border-color: color-mix(in srgb, var(--accent) 20%, transparent);
+  font-weight: 550;
+}
+
+.app-sidebar-item > svg {
+  flex: none;
+}
+.app-sidebar-active-dot {
+  width: var(--space-1);
+  height: var(--space-1);
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.app-sidebar-footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.app-sidebar-external {
+  margin-left: auto;
+  color: var(--text-disabled);
+}
+.app-sidebar-version {
+  display: flex;
+  justify-content: space-between;
+  padding: var(--space-4) var(--space-3) 0;
+  margin-top: var(--space-3);
+  border-top: 1px solid var(--border);
+  color: var(--text-disabled);
+  font-size: var(--font-xs);
+}
+.app-sidebar-version span {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 900px) {
+  .app-sidebar {
+    width: 64px;
+    min-width: 64px;
+  }
+  .app-sidebar-caption,
+  .app-sidebar-item > span,
+  .app-sidebar-external,
+  .app-sidebar-version {
+    display: none;
+  }
+  .app-sidebar-item {
+    justify-content: center;
+    padding: var(--space-2);
+  }
 }

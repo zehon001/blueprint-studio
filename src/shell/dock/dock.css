@@ -28,9 +28,9 @@ body {
   height: var(--toolbar-h);
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  padding: 0 var(--space-2);
-  background: var(--bg-panel-header);
+  gap: var(--space-3);
+  padding: 0 var(--space-4);
+  background: var(--bg-panel);
   border-bottom: 1px solid var(--border);
   user-select: none;
 }
@@ -58,9 +58,9 @@ body {
 
 /* Logo 可点击：切换左侧菜单显隐 */
 .toolbar-logo-btn {
-  height: 26px;
+  height: var(--space-8);
   border: none;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: transparent;
   font-family: var(--font-ui);
   cursor: pointer;
@@ -73,16 +73,16 @@ body {
 .toolbar-project {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   max-width: 220px;
-  height: 24px;
-  padding: 0 var(--space-2);
+  height: var(--space-7);
+  padding: 0 var(--space-3);
   font-size: var(--font-sm);
   font-family: var(--font-ui);
   color: var(--text-dim);
   border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg-input);
+  border-radius: var(--radius-md);
+  background: var(--bg-hover);
   cursor: pointer;
 }
 
@@ -98,6 +98,35 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.toolbar-brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-7);
+  height: var(--space-7);
+  border: 1px solid var(--surface-tint-strong);
+  border-radius: var(--radius-md);
+  color: var(--accent-hover);
+  background: var(--surface-tint);
+}
+.toolbar-sidebar-toggle { margin-left: var(--space-2); color: var(--text-disabled); }
+.toolbar-divider { width: 1px; height: var(--space-5); background: var(--border); margin: 0 var(--space-2); }
+.toolbar-project-dot { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--accent); }
+.toolbar-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--space-7);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-hover);
+  color: var(--text-dim);
+  font-size: var(--font-sm);
+}
+.toolbar-search:hover { border-color: var(--border-strong); color: var(--text); }
+.toolbar-search kbd { margin-left: var(--space-6); color: var(--text-disabled); font-family: var(--font-ui); font-size: var(--font-xs); }
 
 .toolbar-btn {
   display: inline-flex;
@@ -195,7 +224,10 @@ body {
 
 .app-page-home {
   flex: 1;
+  min-width: 0;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .app-page-blueprint {
@@ -204,6 +236,8 @@ body {
   min-height: 0;
   display: flex;
   flex-direction: column;
+  padding: var(--space-2);
+  background: var(--surface-gradient), var(--bg-app);
 }
 
 .bp-page-actions {
@@ -226,34 +260,6 @@ body {
   background: var(--bg-canvas);
 }
 
-.bp-empty-side {
-  flex: 0 0 248px;
-  min-width: 180px;
-  display: flex;
-  flex-direction: column;
-  background: var(--bg-panel);
-  border-right: 1px solid var(--border);
-}
-
-.bp-empty-side-header {
-  flex: none;
-  height: var(--panel-header-h);
-  display: flex;
-  align-items: center;
-  padding: 0 var(--space-3);
-  background: var(--bg-panel-header);
-  border-bottom: 1px solid var(--border);
-  font-size: var(--font-sm);
-  font-weight: 600;
-  color: var(--text);
-}
-
-.bp-empty-side-body {
-  padding: var(--space-3);
-  font-size: var(--font-xs);
-  color: var(--text-dim);
-}
-
 .bp-empty-canvas {
   flex: 1;
   min-width: 0;
@@ -270,13 +276,19 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
+  padding: var(--space-7);
+  margin: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--surface-gradient), var(--bg-panel);
+  box-shadow: var(--shadow-card);
   color: var(--text-dim);
   text-align: center;
 }
 
 .bp-empty-title {
-  font-size: var(--font-md);
+  font-size: var(--font-lg);
   font-weight: 600;
   color: var(--text);
 }
@@ -284,6 +296,28 @@ body {
 .bp-empty-desc {
   font-size: var(--font-xs);
   color: var(--text-dim);
+}
+
+.bp-empty-canvas-inner > svg {
+  padding: var(--space-3);
+  background: var(--surface-tint);
+  color: var(--accent-hover);
+  border: 1px solid var(--surface-tint-strong);
+  border-radius: var(--radius-lg);
+}
+
+.bp-empty-shortcut {
+  margin-top: var(--space-3);
+  color: var(--text-disabled);
+  font-size: var(--font-xs);
+}
+
+.bp-empty-shortcut kbd {
+  padding: var(--space-1) var(--space-2);
+  margin-right: var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-ui);
 }
 
 .dock-area {
@@ -360,7 +394,7 @@ body {
   flex: none;
   position: relative;
   z-index: 2;
-  background: var(--border);
+  background: transparent;
 }
 
 /* 扩大拖拽热区（细线太难抓），热区仍属于 sash 元素，不影响面板内容点击 */
@@ -421,6 +455,8 @@ body.dock-resizing-v * {
   flex-direction: column;
   background: var(--bg-panel);
   border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
 }
 
 .dock-tabs-bar {
@@ -429,7 +465,7 @@ body.dock-resizing-v * {
   display: flex;
   align-items: stretch;
   padding: 0 var(--space-1);
-  background: var(--bg-panel-header);
+  background: var(--bg-panel);
   border-bottom: 1px solid var(--border);
   user-select: none;
   overflow-x: auto;
@@ -445,7 +481,8 @@ body.dock-resizing-v * {
   color: var(--text-dim);
   white-space: nowrap;
   cursor: grab;
-  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  margin: var(--space-1) 0;
+  border-radius: var(--radius-sm);
 }
 
 .dock-tab:hover {
@@ -454,9 +491,8 @@ body.dock-resizing-v * {
 }
 
 .dock-tab.active {
-  background: var(--bg-panel);
-  color: var(--text);
-  box-shadow: inset 0 -2px 0 var(--accent);
+  background: var(--surface-tint-strong);
+  color: var(--accent-hover);
 }
 
 .dock-tab.dragging {
@@ -961,7 +997,7 @@ body.dock-dragging * {
   align-items: center;
   gap: var(--space-2);
   padding: 0 var(--space-3);
-  background: var(--bg-panel-header);
+  background: var(--bg-panel);
   border-top: 1px solid var(--border);
   color: var(--text-dim);
   font-size: var(--font-xs);
@@ -1037,4 +1073,23 @@ body.dock-dragging * {
   min-width: 40px;
   text-align: right;
   font-family: var(--font-mono);
+}
+
+@media (max-width: 700px) {
+  .toolbar { padding: 0 var(--space-2); gap: var(--space-2); }
+  .toolbar-left { flex: 1; min-width: 0; }
+  .toolbar-logo-btn { padding: 0; }
+  .toolbar-logo > span:not(.toolbar-brand-mark),
+  .toolbar-sidebar-toggle,
+  .toolbar-divider,
+  .toolbar-search > span,
+  .toolbar-search > kbd { display: none; }
+  .toolbar-project { min-width: 0; }
+  .toolbar-search { justify-content: center; flex: none; width: var(--space-7); padding: var(--space-2); }
+  .toolbar-spacer { display: none; }
+}
+
+@media (max-width: 480px) {
+  .statusbar-center, .statusbar-right { display: none; }
+  .statusbar-project { max-width: 130px; }
 }

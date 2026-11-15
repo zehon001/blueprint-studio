@@ -1,7 +1,7 @@
 /**
  * Blueprint Studio v2 —— 项目管理器页（T0.6）
  *
- * 三栏卡片布局（PLAN §6.1）：
+ * 主项目列表 + 右侧新建 / 导入卡片：
  *  1. 最近项目：localStorage（bps.recentProjects.v2）持久化，打开 / 移除；
  *     修改时间经 GET /api/projects 按文件夹名比对补全。
  *  2. 新建项目：名称输入 + 模板卡（空项目 / 日志分析器）→ POST /api/projects，成功直接打开。
@@ -11,7 +11,18 @@
  * 删除项目 = 强确认后永久删除磁盘文件夹 + 最近记录；磁盘上已不存在的记录可直接清理。
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Boxes, Check, FolderOpen, FolderPlus, ListTree } from 'lucide-react'
+import {
+  ArrowRight,
+  Boxes,
+  Check,
+  ChevronRight,
+  FolderOpen,
+  FolderPlus,
+  ListTree,
+  Trash2,
+  Upload,
+  Workflow,
+} from 'lucide-react'
 import { Icon } from '@/shell/ui/Icon'
 import { ApiError, projectsApi, type ProjectSummary } from './api'
 
@@ -62,8 +73,8 @@ function saveRecent(list: RecentProject[]): void {
  * ============================================================ */
 
 const TEMPLATE_CARDS = [
-  { id: 'empty', title: '空项目', desc: '空白 UI 项目脚手架，从零开始搭建工具' },
-  { id: 'log-analyzer', title: '日志分析器', desc: '预置日志列表 UI、蓝图骨架与示例日志' },
+  { id: 'empty', title: '空项目', desc: '从空白蓝图开始，按需连接节点与能力' },
+  { id: 'log-analyzer', title: '日志分析器', desc: '预置日志蓝图与示例数据，快速开始分析' },
 ] as const
 
 type TemplateId = (typeof TEMPLATE_CARDS)[number]['id']
@@ -183,7 +194,9 @@ export default function ProjectManager() {
   /** 打开项目 → 进入主编辑器（v3 门禁：engineVersion 主版本必须 ≥ 3） */
   function openProject(name: string, folder: string): void {
     const summary = projects?.find((p) => p.path.toLowerCase() === folder.toLowerCase())
-    const major = summary?.engineVersion ? Number.parseInt(summary.engineVersion.split('.')[0] ?? '', 10) : NaN
+    const major = summary?.engineVersion
+      ? Number.parseInt(summary.engineVersion.split('.')[0] ?? '', 10)
+      : NaN
     if (Number.isFinite(major) && major < 3) {
       window.alert(
         `v3 不兼容 v2 项目：当前项目引擎版本为 ${summary?.engineVersion}。\n请用 v3 模板新建项目，或迁移工程后重试。`,
@@ -275,26 +288,35 @@ export default function ProjectManager() {
       <header className="pm-header">
         <div className="pm-header-title">
           <div className="pm-brand">
-            <Icon icon={Boxes} size={24} />
-            <h1>Blueprint Studio</h1>
+            <span className="pm-brand-mark">
+              <Icon icon={Boxes} size={22} />
+            </span>
+            <span>Blueprint Studio</span>
           </div>
-          <span className={`pm-badge ${online === true ? 'ok' : online === false ? 'off' : 'wait'}`}>
+          <span
+            className={`pm-badge ${online === true ? 'ok' : online === false ? 'off' : 'wait'}`}
+          >
             <span className="pm-service-dot" aria-hidden />
             {online === true ? '本地服务已连接' : online === false ? '本地服务离线' : '正在连接…'}
           </span>
           <span className="pm-version">v0.2.0</span>
         </div>
-        <p className="pm-subtitle">工具制作引擎 · 项目管理器</p>
       </header>
+
+      <div className="pm-intro">
+        <span className="pm-eyebrow">你的创作空间</span>
+        <h1>项目空间</h1>
+        <p>继续上次的工作，或从一个新想法开始。</p>
+      </div>
 
       <main className="pm-columns">
         {/* ============ ① 最近项目 ============ */}
-        <section className="pm-card">
-          <h2 className="pm-card-title">最近项目</h2>
-          {projectsRoot && <div className="pm-root" title="项目安全根目录">安全根：{projectsRoot}</div>}
-          <p className="pm-hint">
-            「删除项目」会永久删除磁盘文件夹（不可撤销，含 .history 快照）；磁盘上已不存在的记录可用「移除记录」清理。
-          </p>
+        <section className="pm-card pm-card--projects">
+          <h2 className="pm-card-title">
+            <Icon icon={FolderOpen} size={18} />
+            最近项目
+            <span className="pm-project-count">{recents.length + otherProjects.length}</span>
+          </h2>
           {recents.length === 0 && otherProjects.length === 0 ? (
             <div className="pm-empty">
               <Icon icon={FolderOpen} size={48} className="pm-empty-icon" />
@@ -309,11 +331,16 @@ export default function ProjectManager() {
                     const onDisk = projectByFolder.get(r.folder.toLowerCase())
                     return (
                       <li key={r.folder} className="pm-recent-item">
+                        <span className="pm-project-icon" aria-hidden>
+                          <Icon icon={Workflow} size={21} />
+                        </span>
                         <div className="pm-recent-info">
                           <div className="pm-recent-name" title={r.folder}>
                             {r.name}
                             {onDisk === undefined && <span className="pm-tag warn">未在磁盘</span>}
-                            {onDisk?.broken && <span className="pm-tag warn">project.json 损坏</span>}
+                            {onDisk?.broken && (
+                              <span className="pm-tag warn">project.json 损坏</span>
+                            )}
                           </div>
                           <div className="pm-recent-path" title={r.folder}>
                             {r.folder}
@@ -325,17 +352,20 @@ export default function ProjectManager() {
                         <div className="pm-recent-actions">
                           <button
                             type="button"
-                            className="pm-btn primary"
+                            className="pm-btn pm-open"
                             onClick={() => openProject(r.name, r.folder)}
                           >
                             打开
+                            <Icon icon={ArrowRight} size={14} />
                           </button>
                           <button
                             type="button"
                             className="pm-btn ghost"
+                            aria-label={`${onDisk === undefined ? '移除记录' : '删除项目'}：${r.name}`}
+                            title={onDisk === undefined ? '移除记录' : '删除项目'}
                             onClick={() => void handleDeleteProject(r.name, r.folder)}
                           >
-                            {onDisk === undefined ? '移除记录' : '删除项目'}
+                            <Icon icon={Trash2} size={15} />
                           </button>
                         </div>
                       </li>
@@ -345,10 +375,13 @@ export default function ProjectManager() {
               ) : null}
               {otherProjects.length > 0 ? (
                 <>
-                  <div className="pm-section-subtitle">磁盘项目（未在最近列表）</div>
+                  <div className="pm-section-subtitle">本地项目</div>
                   <ul className="pm-recent-list">
                     {otherProjects.map((p) => (
                       <li key={p.path} className="pm-recent-item">
+                        <span className="pm-project-icon" aria-hidden>
+                          <Icon icon={Workflow} size={21} />
+                        </span>
                         <div className="pm-recent-info">
                           <div className="pm-recent-name" title={p.path}>
                             {p.name}
@@ -362,17 +395,20 @@ export default function ProjectManager() {
                         <div className="pm-recent-actions">
                           <button
                             type="button"
-                            className="pm-btn primary"
+                            className="pm-btn pm-open"
                             onClick={() => openProject(p.name, p.path)}
                           >
                             打开
+                            <Icon icon={ArrowRight} size={14} />
                           </button>
                           <button
                             type="button"
                             className="pm-btn ghost"
+                            aria-label={`删除项目：${p.name}`}
+                            title="删除项目"
                             onClick={() => void handleDeleteProject(p.name, p.path)}
                           >
-                            删除项目
+                            <Icon icon={Trash2} size={15} />
                           </button>
                         </div>
                       </li>
@@ -382,11 +418,25 @@ export default function ProjectManager() {
               ) : null}
             </>
           )}
+          <details className="pm-storage">
+            <summary>
+              <Icon icon={ChevronRight} size={14} />
+              存储与项目管理
+            </summary>
+            {projectsRoot && <div className="pm-root">项目目录：{projectsRoot}</div>}
+            <p className="pm-hint">
+              删除项目会永久删除磁盘文件夹及历史快照；磁盘上已不存在的项目可移除记录。
+            </p>
+          </details>
         </section>
 
         {/* ============ ② 新建项目 ============ */}
-        <section className="pm-card">
-          <h2 className="pm-card-title">新建项目</h2>
+        <section className="pm-card pm-card--create">
+          <h2 className="pm-card-title">
+            <Icon icon={FolderPlus} size={18} />
+            新建项目
+          </h2>
+          <p className="pm-card-description">选择一个起点，构建你的工作流。</p>
           <label className="pm-field">
             <span className="pm-field-label">项目名称</span>
             <input
@@ -439,21 +489,25 @@ export default function ProjectManager() {
             disabled={creating}
             onClick={() => void handleCreate()}
           >
+            <Icon icon={FolderPlus} size={15} />
             {creating ? '正在创建…' : '创建项目'}
           </button>
           <p className="pm-hint">创建成功后将直接进入主编辑器。</p>
         </section>
 
         {/* ============ ③ 导入项目 ============ */}
-        <section className="pm-card">
-          <h2 className="pm-card-title">导入项目</h2>
+        <section className="pm-card pm-card--import">
+          <h2 className="pm-card-title">
+            <Icon icon={Upload} size={18} />
+            导入已有项目
+          </h2>
           <label className="pm-field">
             <span className="pm-field-label">本地文件夹绝对路径</span>
             <input
               className="pm-input mono"
               type="text"
               value={importPath}
-              placeholder="如 D:\\MyTools\\LogViewer"
+              placeholder="如 /Users/you/Projects/MyWorkflow"
               spellCheck={false}
               onChange={(e) => {
                 setImportPath(e.target.value)
@@ -467,10 +521,11 @@ export default function ProjectManager() {
           </label>
           <button
             type="button"
-            className="pm-btn primary block"
+            className="pm-btn block"
             disabled={importing}
             onClick={() => void handleImport()}
           >
+            <Icon icon={Upload} size={15} />
             {importing ? '正在导入…' : '导入文件夹'}
           </button>
           <p className="pm-hint">

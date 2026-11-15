@@ -58,6 +58,7 @@ import { popoutPanel, recallPopout, usePopoutsStore } from '@/shell/windows/popo
 import { ToastHost } from '@/shell/windows/toast'
 import { SettingsModalHost } from '@/shell/settings'
 import { PersonnelPage } from '@/panels/personnel/PersonnelPage'
+import { HomePage } from '@/shell/home/HomePage'
 import './dock.css'
 import '@/shell/windows/windows.css'
 
@@ -660,15 +661,12 @@ function TabsView({ node, dragPanelId }: { node: DockTabsNode; dragPanelId: stri
 function BlueprintEmptyEditor() {
   return (
     <div className="bp-empty-editor">
-      <aside className="bp-empty-side">
-        <div className="bp-empty-side-header">My Blueprint</div>
-        <div className="bp-empty-side-body">尚未打开蓝图</div>
-      </aside>
       <div className="bp-empty-canvas">
         <div className="bp-empty-canvas-inner">
           <Icon icon={Workflow} size={40} />
-          <div className="bp-empty-title">尚未打开蓝图</div>
+          <div className="bp-empty-title">打开蓝图，开始编排</div>
           <div className="bp-empty-desc">从下方文件系统面板双击蓝图文件开始编辑</div>
+          <div className="bp-empty-shortcut"><kbd>⌘ / Ctrl + K</kbd> 搜索节点与命令</div>
         </div>
       </div>
     </div>
@@ -685,7 +683,9 @@ export default function DockShell() {
       <div className="shell-main">
         <Sidebar />
         <main className="app-page">
-          <div className="app-page-home" style={{ display: section === 'home' ? undefined : 'none' }} />
+          <section className="app-page-home" style={{ display: section === 'home' ? undefined : 'none' }}>
+            <HomePage />
+          </section>
           <section
             className="app-page-blueprint"
             style={{ display: section === 'blueprint' ? undefined : 'none' }}

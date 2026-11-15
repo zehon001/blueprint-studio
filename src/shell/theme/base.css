@@ -57,7 +57,7 @@ button:disabled {
 
 /* —— 文本选中 —— */
 ::selection {
-  background: rgba(91, 140, 255, 0.35);
+  background: var(--surface-tint-strong);
 }
 
 /* —— 细滚动条：默认低调，hover 才显色 —— */
@@ -71,14 +71,14 @@ button:disabled {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #2a2d35;
+  background: var(--border);
   border: 2px solid transparent;
   border-radius: 6px;
   background-clip: padding-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #3a3f4b;
+  background: var(--border-strong);
   background-clip: padding-box;
 }
 
@@ -103,4 +103,15 @@ kbd,
 pre,
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -43,6 +43,10 @@
   --accent-hover: #7ba3ff;
   --selection: rgba(91, 140, 255, 0.14); /* 大面积选中底色（淡） */
   --focus-ring: #5b8cff;                 /* 键盘焦点描边 */
+  --surface-tint: color-mix(in srgb, var(--accent) 8%, transparent);
+  --surface-tint-strong: color-mix(in srgb, var(--accent) 18%, transparent);
+  --surface-gradient: radial-gradient(100% 100% at 100% 0%, var(--surface-tint), transparent 72%);
+  --text-on-accent: #ffffff;
 
   /* —— 状态色 —— */
   --success: #3ecf8e;
@@ -56,6 +60,7 @@
   /* —— 阴影 / 动效 —— */
   --shadow-popover: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--border);
   --shadow-dialog: 0 24px 64px rgba(0, 0, 0, 0.6), 0 0 0 1px var(--border);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.24), 0 8px 28px rgba(0, 0, 0, 0.16);
   --dur-fast: 120ms;   /* 悬停 */
   --dur-normal: 160ms; /* 浮层进出 */
 
@@ -73,12 +78,15 @@
   --radius-sm: 4px;
   --radius-md: 8px;
   --radius-lg: 12px;
+  --radius-xl: 16px;
 
   /* —— 字号（13px 为基准档）—— */
   --font-xs: 11px;
   --font-sm: 12px;
   --font-md: 13px;
   --font-lg: 15px;
+  --font-xl: 18px;
+  --font-title: 24px;
 
   /* —— 字体栈 —— */
   --font-mono: 'JetBrains Mono', 'Cascadia Code', 'Fira Code', Consolas, 'Courier New', monospace;
@@ -86,7 +94,7 @@
 
   /* —— 布局尺寸 —— */
   --panel-header-h: 32px; /* 面板标题栏高 */
-  --toolbar-h: 40px;      /* 顶部工具栏高 */
+  --toolbar-h: 56px;      /* 顶部工具栏高 */
   --tab-h: 32px;          /* 工作区 tab 高 */
 
   /* ===== 2. 蓝图层（UE5 语义骨架保留，仅调质感） ===== */

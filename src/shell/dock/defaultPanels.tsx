@@ -36,11 +36,17 @@ export const PANEL_ID_DETAILS = 'details'
 const DEFAULT_FILE_SYSTEM_WIDTH_PX = 248
 /** 左侧后台导航宽度（CSS：.app-sidebar 168px） */
 const SIDEBAR_WIDTH_PX = 168
+/** 窄窗口导航只保留图标，与 sidebar.css 的 900px 媒体查询一致。 */
+const COMPACT_SIDEBAR_BREAKPOINT_PX = 900
+/** 窄窗口导航宽度，与 sidebar.css 的 .app-sidebar 64px 一致。 */
+const COMPACT_SIDEBAR_WIDTH_PX = 64
 
 /** 底部「文件系统 | 控制台」权重：文件系统初始宽度对齐 My Blueprint */
 function defaultBottomSizes(): [number, number] {
   const viewport = typeof window === 'undefined' ? 1280 : window.innerWidth
-  const sidebar = useSidebarStore.getState().open ? SIDEBAR_WIDTH_PX : 0
+  const sidebarWidth =
+    viewport <= COMPACT_SIDEBAR_BREAKPOINT_PX ? COMPACT_SIDEBAR_WIDTH_PX : SIDEBAR_WIDTH_PX
+  const sidebar = useSidebarStore.getState().open ? sidebarWidth : 0
   const contentWidth = Math.max(480, viewport - sidebar)
   const fileSystem = Math.min(DEFAULT_FILE_SYSTEM_WIDTH_PX, Math.floor(contentWidth / 2))
   return [fileSystem, Math.max(1, contentWidth - fileSystem)]

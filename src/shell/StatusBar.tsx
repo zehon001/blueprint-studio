@@ -13,6 +13,7 @@ import { useDockStore } from '@/shell/dock/store'
 import { useWorkspaceStore } from '@/shell/workspace-store'
 import { useBlueprintStore } from '@/blueprint/store/blueprint-store'
 import { useStatusStore } from './status-store'
+import { useSidebarStore } from './sidebar/sidebar-store'
 
 type BackendState = 'checking' | 'online' | 'offline'
 
@@ -21,6 +22,7 @@ const HEALTH_INTERVAL_MS = 15000
 
 export function StatusBar() {
   const project = useWorkspaceStore((s) => s.currentProject)
+  const section = useSidebarStore((s) => s.section)
   const activePanelId = useDockStore((s) => s.activePanelId)
   const blueprintAsset = useBlueprintStore((s) => s.asset)
   const graphName = useBlueprintStore((s) => s.graphName)
@@ -52,6 +54,7 @@ export function StatusBar() {
   const nodeCount = graph ? graph.nodes.length : 0
   const edgeCount = graph?.edges.length ?? 0
   const assetPath = ref?.path ?? '未打开资产'
+  const showingBlueprint = section === 'blueprint'
 
   const backendLabel = backend === 'online' ? '已连接' : backend === 'offline' ? '离线' : '连接中'
   const backendTitle =
@@ -64,7 +67,11 @@ export function StatusBar() {
   return (
     <div className="statusbar" role="status" aria-label="状态栏">
       <div className="statusbar-left">
-        <span className={`statusbar-dot statusbar-dot--${backend}`} title={backendTitle} aria-hidden />
+        <span
+          className={`statusbar-dot statusbar-dot--${backend}`}
+          title={backendTitle}
+          aria-hidden
+        />
         <span className="statusbar-backend" title={backendTitle}>
           {backendLabel}
         </span>
@@ -74,18 +81,20 @@ export function StatusBar() {
           {project?.name ?? '未打开项目'}
         </span>
       </div>
-      <div className="statusbar-center" title={assetPath}>
-        {assetPath}
+      <div className="statusbar-center" title={showingBlueprint ? assetPath : undefined}>
+        {showingBlueprint ? assetPath : section === 'personnel' ? '人员与任务' : '工作空间'}
       </div>
-      <div className="statusbar-right">
-        <span className="statusbar-stat" title="当前图 / 资产的节点与连线数">
-          {nodeCount} 节点
-          {isBlueprint ? ` · ${edgeCount} 连线` : ''}
-        </span>
-        <span className="statusbar-stat statusbar-zoom" title="画布缩放">
-          {zoom === null ? '—' : `${Math.round(zoom * 100)}%`}
-        </span>
-      </div>
+      {showingBlueprint && (
+        <div className="statusbar-right">
+          <span className="statusbar-stat" title="当前图 / 资产的节点与连线数">
+            {nodeCount} 节点
+            {isBlueprint ? ` · ${edgeCount} 连线` : ''}
+          </span>
+          <span className="statusbar-stat statusbar-zoom" title="画布缩放">
+            {zoom === null ? '—' : `${Math.round(zoom * 100)}%`}
+          </span>
+        </div>
+      )}
     </div>
   )
 }
