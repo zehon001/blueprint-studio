@@ -244,11 +244,12 @@ export class DshOrchestratorAdapter implements OrchestratorAdapter {
   async createSession(opts: AgentCreateSessionOptions): Promise<AgentSessionValue> {
     if (!opts.cwd) throw new Error('创建会话需要 cwd（蓝图项目目录）')
     try {
-      // 有效设置 = 参数非空项；空项回落 DSH 当前默认（模型目录首个 / 首个思考强度 / defaultPreset）
+      // 思考强度的默认值属于 DSH 当前默认模型。其他模型的默认值由 DSH 自行解析。
       const catalog = await this.loadCatalog()
+      const model = opts.model?.trim() || catalog.defaults.model
       const effective = {
-        model: opts.model?.trim() || catalog.defaults.model,
-        reasoning: opts.reasoning?.trim() || catalog.defaults.reasoning,
+        model,
+        reasoning: opts.reasoning?.trim() || (model === catalog.defaults.model ? catalog.defaults.reasoning : ''),
         permissions: opts.permissions?.trim() || catalog.defaults.permission,
       }
       const ws = (await this.request('POST', '/workspaces', {

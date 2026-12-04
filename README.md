@@ -36,8 +36,8 @@ npm run build     # 生产构建（后端可直接托管 dist/）
 - **发送 Agent 消息**：检视器填消息内容（提示词）发送给会话；勾选「等待完成通知」
   （默认勾选）时阻塞等待会话空闲并回读最终回复（`reply` 出脚），否则立即结束。
 - **删除 Agent 会话**：归档会话（运行中的回合先取消），从工作区导航隐藏（日志保留）。
-- **大模型 / 思考强度 / 权限**：下拉直接读取 DSH 本机配置——模型目录与思考强度读
-  `~/.dsh/settings.yaml`，权限预设读 profile 的 `cordis.patch.yml`
+- **大模型 / 思考强度 / 权限**：模型目录与思考强度由编排插件从 DSH 会话控制器读取，
+  旧版 DSH 使用 `~/.dsh/settings.yaml`。权限预设读 profile 的 `cordis.patch.yml`
   （`@deepseek-ai/dsh-permission-presets`）；会话连线时按上游节点的平台取对应目录。
 
 DSH 连接：编排插件提供独立回环 REST 服务，默认 `http://127.0.0.1:49301`

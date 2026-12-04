@@ -184,6 +184,7 @@ export function ModelTab(props: SettingsTabProps) {
     label: m.name,
     hint: m.id,
   }))
+  const hasModels = modelOptions.length > 0
   if (model.model && !modelOptions.some((o) => o.value === model.model)) {
     modelOptions.unshift({ value: model.model, label: model.model, hint: '当前保存值' })
   }
@@ -246,17 +247,19 @@ export function ModelTab(props: SettingsTabProps) {
         <PpRow
           label="大模型"
           hint={
-            caps && caps.models.length === 0
-              ? 'DSH 未连上或没有返回模型；可以先手填模型 id'
-              : '新建 / 复用会话时应用'
+            loadingCaps
+              ? '正在读取 DSH 模型目录'
+              : hasModels
+                ? '新建 / 复用会话时应用'
+                : '模型目录暂无可用选项。可刷新目录，或先保存模型 ID。留空使用 DSH 默认模型。'
           }
         >
-          {modelOptions.length > 0 ? (
+          {loadingCaps || hasModels ? (
             <PpSelect
               value={model.model}
               options={modelOptions}
               onChange={(value) => void updateModel('model', value)}
-              disabled={busy || savingKey === 'model'}
+              disabled={busy || loadingCaps || savingKey === 'model'}
               placeholder="跟随 DSH 默认"
               ariaLabel="大模型"
               width={320}
@@ -264,9 +267,9 @@ export function ModelTab(props: SettingsTabProps) {
           ) : (
             <PpTextField
               value={model.model}
-              onCommit={(value) => void updateModel('model', value)}
+              onCommit={(value) => void updateModel('model', value.trim())}
               disabled={busy || savingKey === 'model'}
-              placeholder="比如 group/glm-5.3"
+              placeholder="跟随 DSH 默认"
               ariaLabel="大模型"
             />
           )}

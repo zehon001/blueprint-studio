@@ -2,8 +2,7 @@
 // dsh-plugin-orchestrator/lib/catalog.js
 //
 // DSH 本机能力目录（模型 / 思考强度 / 权限预设）——HTTP GET /capabilities 的
-// 数据源。由插件在 DSH 进程内直接读取宿主配置，外部工具无需再解析本地 YAML：
-//   - ~/.dsh/settings.yaml            llm-pi-ai.providers.*.models[]（模型目录）
+// 数据源。优先读取 DSH 会话控制器的实时模型目录，旧版宿主回退到 settings.yaml：
 //   - ~/.dsh/profiles/<profile>/cordis.patch.yml
 //                                     dsh-permission-presets（权限预设 + 默认值）
 //
@@ -127,29 +126,31 @@ export function parseDshPermissionConfig(text) {
 	return { presets, defaultPreset };
 }
 
-/** 读取能力目录（60s 缓存；读盘失败各自兜底为空表） */
-export function readCapabilityCatalog() {
-	if (cache !== null && Date.now() - cache.at < CATALOG_TTL_MS) return cache;
-	const models = [];
-	const efforts = new Set();
-	const providerByModel = {};
+/** 读取旧版宿主的模型目录。 */
+function readLegacyModels() {
 	try {
-		const entries = parseDshModelCatalog(
+		return parseDshModelCatalog(
 			fs.readFileSync(path.join(dshHome(), 'settings.yaml'), 'utf8'),
-		);
-		for (const entry of entries) {
-			models.push({
-				id: entry.id,
-				name: entry.name || entry.id,
-				provider: entry.provider,
-				efforts: entry.efforts,
-			});
-			providerByModel[entry.id] = entry.provider;
-			for (const effort of entry.efforts) efforts.add(effort);
-		}
+		).map((model) => ({ ...model, name: model.name || model.id }));
 	} catch {
-		/* settings.yaml 不可读：模型目录留空 */
+		return [];
 	}
+}
+
+/** 读取能力目录（60s 缓存）。 */
+export async function readCapabilityCatalog(sessionController) {
+	if (cache !== null && Date.now() - cache.at < CATALOG_TTL_MS) return cache;
+	const live = typeof sessionController?.modelCatalog === 'function'
+		? await sessionController.modelCatalog()
+		: null;
+	const models = live === null
+		? readLegacyModels()
+		: live.groups.flatMap(({ id: provider, models: entries }) => entries.map((model) => ({
+			id: model.id,
+			name: model.name,
+			provider,
+			efforts: model.reasoning?.efforts.map((effort) => effort.id) ?? [],
+		})));
 	let permissions = [];
 	let defaultPreset = '';
 	try {
@@ -161,18 +162,16 @@ export function readCapabilityCatalog() {
 	} catch {
 		/* profile 不可读：权限预设留空 */
 	}
-	const defaults = {
-		model: models[0]?.id ?? '',
-		reasoning: models[0]?.efforts?.[0] ?? '',
-		permission: defaultPreset,
-	};
 	cache = {
 		at: Date.now(),
 		models,
-		reasoningLevels: [...efforts],
+		reasoningLevels: [...new Set(models.flatMap((model) => model.efforts))],
 		permissions,
-		defaults,
-		providerByModel,
+		defaults: {
+			model: (live === null ? models[0]?.id : live.default.model) ?? '',
+			reasoning: (live === null ? models[0]?.efforts[0] : live.default.reasoningEffort) ?? '',
+			permission: defaultPreset,
+		},
 	};
 	return cache;
 }
